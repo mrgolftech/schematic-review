@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "hardbuddy/snapshot@1",
+  "title": "输入快照",
+  "description": "architecture.md §5。snapshot_id 对完整输入清单及角色算内容指纹；路径只作定位，不作工程内容身份。",
+  "type": "object",
+  "required": ["schema_version", "identity", "content_digest", "snapshot_id", "sources"],
+  "properties": {
+    "schema_version": { "const": "hardbuddy/snapshot@1" },
+    "identity": { "$ref": "hardbuddy/identity@1" },
+    "content_digest": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "snapshot_id": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "created_at": { "type": "string" },
+    "data_dir": { "type": "string", "description": "仅定位用，不参与 snapshot_id 计算" },
+    "sources": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["role", "relative_path"],
+        "properties": {
+          "role": { "type": "string", "minLength": 1 },
+          "relative_path": { "type": "string", "minLength": 1 }
+        }
+      }
+    }
+  }
+}

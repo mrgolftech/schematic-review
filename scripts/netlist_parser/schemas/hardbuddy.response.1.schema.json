@@ -1,0 +1,229 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "hardbuddy/response@1",
+  "title": "Hardbuddy 统一响应信封",
+  "description": "architecture.md §7.3。所有工具调用（CLI --envelope / serve）应返回该结构。禁止空输出伪装成功。",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "request_id",
+    "context",
+    "status",
+    "data",
+    "diagnostics",
+    "evidence_refs",
+    "truncated",
+    "totals"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "hardbuddy/response@1"
+    },
+    "request_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "status": {
+      "enum": [
+        "ok",
+        "partial",
+        "error",
+        "blocked"
+      ]
+    },
+    "context": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/$defs/context"
+        }
+      ]
+    },
+    "data": {},
+    "diagnostics": {
+      "type": "array",
+      "items": {}
+    },
+    "evidence_refs": {
+      "type": "array",
+      "items": {}
+    },
+    "truncated": {
+      "type": "boolean"
+    },
+    "totals": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object"
+        }
+      ]
+    },
+    "error_code": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9_]*$"
+    },
+    "error_message": {
+      "type": "string"
+    },
+    "hint": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "allOf": [
+    {
+      "oneOf": [
+        {
+          "properties": {
+            "status": {
+              "enum": [
+                "ok",
+                "partial"
+              ]
+            },
+            "error_code": {
+              "type": "null"
+            }
+          }
+        },
+        {
+          "properties": {
+            "status": {
+              "const": "error"
+            },
+            "error_code": {
+              "type": "string",
+              "pattern": "^[A-Z][A-Z0-9_]*$"
+            },
+            "error_message": {
+              "type": "string",
+              "minLength": 1
+            },
+            "data": {
+              "type": "null"
+            }
+          },
+          "required": [
+            "error_code",
+            "error_message"
+          ]
+        },
+        {
+          "properties": {
+            "status": {
+              "const": "blocked"
+            },
+            "error_code": {
+              "type": "string",
+              "pattern": "^[A-Z][A-Z0-9_]*$"
+            },
+            "error_message": {
+              "type": "string",
+              "minLength": 1
+            },
+            "data": {
+              "type": "null"
+            }
+          },
+          "required": [
+            "error_code",
+            "error_message"
+          ]
+        }
+      ]
+    }
+  ],
+  "$defs": {
+    "context": {
+      "type": "object",
+      "description": "工程上下文。未绑定的维度必须显式写 null，不得省略字段。",
+      "required": [
+        "design_id",
+        "project_id",
+        "board_id",
+        "revision",
+        "variant",
+        "snapshot_id"
+      ],
+      "properties": {
+        "design_id": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "project_id": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "board_id": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "revision": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "variant": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "snapshot_id": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "data_dir": {
+          "type": "string"
+        },
+        "workspace": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

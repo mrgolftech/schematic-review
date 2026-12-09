@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "hardbuddy/lock@1",
+  "title": "项目锁定清单 lock.yaml",
+  "description": "architecture.md §5/§7.2。保存精确包版本、内容哈希、工具/schema/Skill 版本；升级产生新锁定，不改旧 run。",
+  "type": "object",
+  "required": ["schema_version", "project", "tools", "inputs", "locked_at"],
+  "properties": {
+    "schema_version": { "const": "hardbuddy/lock@1" },
+    "locked_at": { "type": "string", "minLength": 1 },
+    "project": {
+      "type": "object",
+      "required": ["project_id", "board_id", "revision", "variant", "snapshot_id"],
+      "properties": {
+        "project_id": { "type": "string" },
+        "board_id": { "type": "string" },
+        "revision": { "type": "string" },
+        "variant": { "oneOf": [{ "type": "null" }, { "type": "string" }] },
+        "snapshot_id": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+      }
+    },
+    "tools": {
+      "type": "object",
+      "required": ["hardbuddy_version", "schemas"],
+      "properties": {
+        "hardbuddy_version": { "type": "string" },
+        "python": { "type": "string" },
+        "schemas": { "type": "object", "additionalProperties": { "type": "string" } },
+        "skills": { "type": "object", "additionalProperties": { "type": "string" } },
+        "packages": { "type": "object", "additionalProperties": { "type": "string" } }
+      }
+    },
+    "inputs": {
+      "type": "array",
+      "description": "不可变输入快照清单：角色 + 相对路径 + 内容哈希。",
+      "items": {
+        "type": "object",
+        "required": ["role", "relative_path", "sha256"],
+        "properties": {
+          "role": { "enum": ["netlist", "parts", "chip", "xml", "bom", "datasheet", "pcb"] },
+          "relative_path": { "type": "string", "minLength": 1 },
+          "bytes": { "type": ["integer", "null"], "minimum": 0 },
+          "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+        }
+      }
+    }
+  }
+}

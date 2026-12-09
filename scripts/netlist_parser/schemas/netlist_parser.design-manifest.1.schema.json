@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "netlist_parser/design-manifest@1",
+  "title": "设计清单（工作空间内 outputs/<design_id>/design.json）",
+  "description": "由 netlist_parser.workspace 写入。含来源、两级指纹、工程身份与输入快照。路径仅作定位，不参与内容身份。",
+  "type": "object",
+  "required": ["schema_version", "design_id", "data_dir", "created_at", "updated_at", "fast_signature", "content_digest", "sources"],
+  "properties": {
+    "schema_version": { "const": "netlist_parser/design-manifest@1" },
+    "design_id": { "type": "string", "minLength": 1, "maxLength": 160 },
+    "root_drawing": { "oneOf": [{ "type": "null" }, { "type": "string" }] },
+    "data_dir": { "type": "string", "minLength": 1 },
+    "created_at": { "type": "string", "minLength": 1 },
+    "updated_at": { "type": "string", "minLength": 1 },
+    "fast_signature": {
+      "type": "array",
+      "items": {
+        "type": "array",
+        "minItems": 4,
+        "maxItems": 4,
+        "items": [{ "type": "string" }, { "type": "string" }, { "type": ["integer", "null"] }, { "type": ["integer", "null"] }]
+      }
+    },
+    "content_digest": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "identity": { "oneOf": [{ "type": "null" }, { "$ref": "hardbuddy/identity@1" }] },
+    "snapshot_id": { "oneOf": [{ "type": "null" }, { "type": "string", "pattern": "^[0-9a-f]{64}$" }] },
+    "sources": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["role", "relative_path"],
+        "properties": {
+          "role": { "type": "string", "minLength": 1 },
+          "relative_path": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "statistics": { "type": "object" },
+    "collision_risk": { "type": "boolean" }
+  }
+}

@@ -1,0 +1,202 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "hardbuddy/intake@1",
+  "title": "附件登记批次索引 .hardbuddy/intake.json",
+  "description": "design.md §5 第 2–4 条：记录原名、原始位置、sha256、大小、类型、接收批次；原件只读，重名不同内容保留两个版本，同哈希可复用。revision/许可/可见范围未知一律写 UNKNOWN，不猜。",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "project_dir",
+    "batches",
+    "entries"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "hardbuddy/intake@1"
+    },
+    "project_dir": {
+      "type": "string",
+      "description": "仅定位用；不参与快照指纹"
+    },
+    "batches": {
+      "type": "array",
+      "description": "接收批次（按接收顺序）。batch_id 由调用方给出或自动生成，项目内唯一。",
+      "items": {
+        "type": "object",
+        "required": [
+          "batch_id",
+          "received_at",
+          "file_count"
+        ],
+        "properties": {
+          "batch_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 96
+          },
+          "received_at": {
+            "type": "string",
+            "minLength": 1
+          },
+          "file_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "entries": {
+      "type": "array",
+      "description": "每份受控副本一条。stored_relative_path 相对项目根；sha256 是内容身份，路径只作定位。",
+      "items": {
+        "type": "object",
+        "required": [
+          "stored_relative_path",
+          "original_name",
+          "sha256",
+          "bytes",
+          "role",
+          "batch_id",
+          "received_at",
+          "registration_status"
+        ],
+        "properties": {
+          "stored_relative_path": {
+            "type": "string",
+            "minLength": 1
+          },
+          "original_name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "bytes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "role": {
+            "enum": [
+              "requirement",
+              "datasheet",
+              "reference-design",
+              "project-rule",
+              "netlist",
+              "bom",
+              "unknown"
+            ]
+          },
+          "role_source": {
+            "enum": [
+              "declared",
+              "default"
+            ],
+            "description": "declared=用户显式声明；default=未声明按 unknown 处理（不猜）"
+          },
+          "candidate_type": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "按扩展名 + 内容嗅探得到的**候选类型**，仅作线索，不是工程事实；复用既有副本时为 null",
+            "properties": {
+              "by_extension": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "by_content": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "note": {
+                "type": "string"
+              }
+            }
+          },
+          "source_location": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "用户给出的原始位置，只作定位"
+          },
+          "source_kind": {
+            "enum": [
+              "inside",
+              "outside",
+              "unknown"
+            ],
+            "description": "来源位置相对项目根的分类，仅作定位元数据，不参与内容身份；outside 不是错误（用户从外部目录交付文件是正常流程），但评测/审计需要能一眼看出资料来自项目外。"
+          },
+          "batch_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "received_at": {
+            "type": "string",
+            "minLength": 1
+          },
+          "document_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "revision": {
+            "type": "string",
+            "minLength": 1
+          },
+          "license": {
+            "type": "string",
+            "minLength": 1
+          },
+          "visibility": {
+            "enum": [
+              "internal",
+              "shared",
+              "public",
+              "UNKNOWN"
+            ]
+          },
+          "registration_status": {
+            "enum": [
+              "REGISTERED",
+              "UNREGISTERED"
+            ]
+          },
+          "deduplicated": {
+            "type": "boolean",
+            "description": "true 表示同哈希已存在，本次复用既有副本而未再复制"
+          },
+          "renamed_from": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "同名不同内容时保留的原名映射"
+          },
+          "read_only": {
+            "type": "boolean",
+            "description": "受控副本按只读权限写入（原件本身从不修改）"
+          }
+        }
+      }
+    },
+    "diagnostics": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}

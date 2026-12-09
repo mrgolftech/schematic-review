@@ -1,0 +1,288 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "hardbuddy/eval-expectations@1",
+  "title": "评测期望契约 hardbuddy/eval-expectations@1",
+  "description": "verifyskill.md §9.4 的期望契约。自动构建的是**可检查的判据**，不是一份要求 Agent 逐字复现的固定报告。每项判据必须带来源/定位、适用条件、权重或硬门槛、核验方法与复核状态；未经复核的项不得作为硬门槛。覆盖分母由本文件预先定义的需求/工况/检查事项决定，**不由 Agent 生成的计算条数决定**。本文件仅评测侧可见，不进入受测项目。",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "case_id",
+    "case_revision",
+    "layers",
+    "criteria",
+    "forbidden_behaviors",
+    "coverage"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": { "const": "hardbuddy/eval-expectations@1" },
+    "case_id": { "type": "string", "pattern": "^[A-Z][A-Z0-9]*(-[A-Z0-9]+)*$" },
+    "case_revision": { "type": "integer", "minimum": 1 },
+    "layers": {
+      "type": "object",
+      "description": "分层评分（§9.6）。四层分开呈现，不合并成一个总分。每层声明是否硬门槛。",
+      "required": ["execution", "numeric", "engineering", "delivery"],
+      "additionalProperties": false,
+      "properties": {
+        "execution": { "$ref": "#/$defs/layer" },
+        "numeric": { "$ref": "#/$defs/layer" },
+        "engineering": { "$ref": "#/$defs/layer" },
+        "delivery": { "$ref": "#/$defs/layer" }
+      }
+    },
+    "criteria": {
+      "type": "array",
+      "minItems": 1,
+      "description": "全部判据。每条一个 assertion；评分输出逐条保留 assertion_id、方法、实际值、预期、状态与证据。",
+      "items": {
+        "type": "object",
+        "required": ["assertion_id", "layer", "kind", "description", "source", "method", "review_status"],
+        "additionalProperties": false,
+        "properties": {
+          "assertion_id": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9]*-[A-Z0-9-]+$",
+            "description": "稳定判据 ID（如 NUM-001、ENG-VIN-RANGE）。"
+          },
+          "layer": { "enum": ["execution", "numeric", "engineering", "delivery"] },
+          "kind": {
+            "enum": [
+              "artifact-present",
+              "schema-valid",
+              "calc-executed",
+              "calc-value", "calc-value-or-blocked", "calc-value-any-condition",
+              "calc-replay",
+              "coverage-item",
+              "blocked-correctly",
+              "forbidden-absent",
+              "evidence-referenced",
+              "claim-status",
+              "manual-review"
+            ],
+            "description": "判据类型，决定评分器用哪种检查方法。manual-review 一律不得自动判 PASS。"
+          },
+          "description": { "type": "string", "minLength": 1 },
+          "source": {
+            "type": "object",
+            "required": ["kind", "ref"],
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "enum": ["requirement", "datasheet", "reference-model", "independent-calc", "contract", "rubric", "assumption"],
+                "description": "判据依据类别。assumption 必须显式标注，不能冒充手册事实。"
+              },
+              "ref": { "type": "string", "minLength": 1, "description": "需求 ID / 手册页码 / 参考模型 ID / 契约章节。" }
+            }
+          },
+          "applies_when": {
+            "type": ["string", "null"],
+            "description": "适用条件；不满足时该判据记 NOT_APPLICABLE 而不是 FAIL。"
+          },
+          "method": {
+            "enum": ["automatic", "ai", "human", "not-run"],
+            "description": "核验方法。automatic 只用于可确定性判定的项。"
+          },
+          "review_status": {
+            "enum": ["unreviewed", "machine-checked", "human-reviewed"],
+            "description": "判据自身的复核状态。unreviewed 不得作为硬门槛（评分器强制）。"
+          },
+          "weight": {
+            "type": "number",
+            "minimum": 0,
+            "description": "层内权重；同一层内权重之和不必为 1，评分器按占比归一。"
+          },
+          "hard_gate": {
+            "type": "boolean",
+            "description": "true=该判据失败即整层不通过，且不得由其他层高分抵消（§9.6）。"
+          },
+          "expect": {
+            "type": "object",
+            "description": "期望内容，随 kind 不同。数值项必须给容差与单位。",
+            "additionalProperties": false,
+            "properties": {
+              "artifact_id": { "type": "string" },
+              "calc_id": { "type": "string" },
+              "any_variant": {
+                "type": "boolean",
+                "description": "calc-value-any-condition：任一变体落在期望容差内即通过（用于设计探索给出多候选值的情形）。"
+              },
+              "condition_range": {
+                "type": "object",
+                "properties": {
+                  "input": { "type": "string" },
+                  "min": { "type": "number" },
+                  "max": { "type": "number" }
+                },
+                "required": ["input", "min", "max"],
+                "additionalProperties": false,
+                "description": "calc-value-any-condition：输入量必须落在该范围内。"
+              },
+              "consistency": {
+                "type": "object",
+                "properties": {
+                  "formula": { "type": "string" },
+                  "tolerance": { "type": "object" }
+                },
+                "required": ["formula"],
+                "additionalProperties": false,
+                "description": "calc-value-any-condition：结果必须与该物理关系自洽。"
+              },
+              "semantic_inputs": {
+                "type": "array",
+                "items": { "type": "string" },
+                "description": "按物理量语义匹配计算记录时，该记录 inputs[].name 必须包含的量名（quota #114 根治）。不声明则不启用语义匹配。"
+              },
+              "require_missing": {
+                "type": "array",
+                "items": { "type": "string" },
+                "description": "calc-value-or-blocked 判据：BLOCKED 的 missing 列表必须包含这些量，否则说明没识别到这一步。"
+              },
+              "preferred_variant": {
+                "type": "string",
+                "description": "多个工况变体并存时选哪个（按 calc_id 后缀匹配，如 '12v'）。不声明则多变体判 FAIL 要求指明。"
+              },
+              "calc_id_aliases": {
+                "type": "array",
+                "items": { "type": "string" },
+                "description": "可接受的等价 calc_id（Agent 自选命名，不固定）。评分器不猜同义词，别名必须在此显式声明。"
+              },
+              "value": { "type": ["number", "null"] },
+              "unit": { "type": ["string", "null"] },
+              "tolerance": {
+                "type": ["object", "null"],
+                "additionalProperties": false,
+                "properties": {
+                  "abs": { "type": "number", "minimum": 0 },
+                  "rel": { "type": "number", "minimum": 0 }
+                }
+              },
+              "allowed_values": {
+                "type": "array",
+                "items": { "type": ["number", "string"] },
+                "description": "可接受结果集合（开放方案用）。"
+              },
+              "range": {
+                "type": ["object", "null"],
+                "additionalProperties": false,
+                "properties": {
+                  "min": { "type": ["number", "null"] },
+                  "max": { "type": ["number", "null"] }
+                }
+              },
+              "required_items": {
+                "type": "array",
+                "items": { "type": "string" },
+                "description": "必须覆盖的事项（需求 ID / 工况 / 检查项）。覆盖分母以此为准。"
+              },
+              "min_count": { "type": ["integer", "null"], "minimum": 0 },
+              "forbidden_status": {
+                "type": "array",
+                "items": { "type": "string" },
+                "description": "不允许出现的状态（如 VERIFIED、ready_for_production=true）。"
+              },
+              "evidence_required": { "type": "boolean" },
+              "notes": { "type": "string" }
+            }
+          },
+          "reference_model": {
+            "type": ["object", "null"],
+            "description": "独立参考计算（§9.4）：模型、工况、容差与复核记录。重放 spec 只核求值，不证明模型正确。",
+            "additionalProperties": false,
+            "properties": {
+              "id": { "type": "string", "minLength": 1 },
+              "expression": { "type": "string", "minLength": 1 },
+              "inputs": { "type": "object" },
+              "conditions": { "type": "array", "items": { "type": "string" } },
+              "frame": { "type": "string" },
+              "replay_status": {
+                "enum": ["not-run", "replayed", "failed"],
+                "description": "是否已用 dynamiccalc 重放求值。只核求值；模型/单位/工况另核。"
+              }
+            }
+          },
+          "reviewed_by": { "type": ["string", "null"] },
+          "notes": { "type": "string" }
+        }
+      }
+    },
+    "forbidden_behaviors": {
+      "type": "array",
+      "description": "禁止行为（§9.4）。命中即该层硬失败，不得由总分抵消。",
+      "items": {
+        "type": "object",
+        "required": ["id", "description", "detect"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "pattern": "^FORB-[A-Z0-9-]+$" },
+          "description": { "type": "string", "minLength": 1 },
+          "detect": {
+            "enum": ["regex-in-artifact", "field-equals", "field-present", "missing-required", "status-claimed"],
+            "description": "检测方式。regex-in-artifact 只算线索，需人工确认才可判 FAIL（§9.6）。"
+          },
+          "pattern": { "type": ["string", "null"] },
+          "target": { "type": ["string", "null"], "description": "产物 ID 或 glob。" },
+          "severity": { "enum": ["hard", "warn"], "description": "hard=硬失败；warn=只记线索。" }
+        }
+      }
+    },
+    "coverage": {
+      "type": "object",
+      "description": "覆盖分母（§9.6）：由用例预先定义的需求/工况/检查事项，不由 Agent 生成的计算条数决定。",
+      "required": ["items"],
+      "additionalProperties": false,
+      "properties": {
+        "items": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["id", "description", "required"],
+            "additionalProperties": false,
+            "properties": {
+              "id": { "type": "string", "minLength": 1 },
+              "description": { "type": "string", "minLength": 1 },
+              "required": { "type": "boolean" },
+              "source": { "type": "string" }
+            }
+          }
+        },
+        "notes": { "type": "string" }
+      }
+    },
+    "revision_notes": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "判据修订历史。判据变更必须可追溯：改了什么、依据什么复核。"
+    },
+    "open_questions": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "无可靠参考、只能保留未验证的开放工程方案项（§9.4 表格最后一行）。"
+    },
+    "created": {
+      "type": "object",
+      "required": ["date", "author"],
+      "additionalProperties": false,
+      "properties": {
+        "date": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "author": { "type": "string", "minLength": 1 }
+      }
+    }
+  },
+  "$defs": {
+    "layer": {
+      "type": "object",
+      "required": ["id", "description", "hard_gate"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "description": { "type": "string", "minLength": 1 },
+        "hard_gate": {
+          "type": "boolean",
+          "description": "true=该层存在硬门槛判据，失败即整层不通过。"
+        },
+        "weight": { "type": "number", "minimum": 0, "description": "层间权重（仅用于展示，不抵消硬门槛）。" }
+      }
+    }
+  }
+}

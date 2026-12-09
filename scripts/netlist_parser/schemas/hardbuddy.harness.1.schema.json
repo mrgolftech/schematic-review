@@ -1,0 +1,659 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "hardbuddy/harness@1",
+  "title": "Harness 能力清单 harness.json",
+  "description": "design.md §4。描述一个可分发 Harness 版本的能力、入口、资源根、版本与兼容要求。能力状态必须是三态之一：AVAILABLE 表示实现已发布且依赖齐备；UNAVAILABLE 表示实现未发布或未实现；BLOCKED 表示实现存在但缺必需依赖。未发布能力不得标 AVAILABLE（design.md §4：不路由到空 Skill）。",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "harness_id",
+    "harness_version",
+    "release_id",
+    "manifest_digest",
+    "source",
+    "tool",
+    "resources",
+    "capabilities",
+    "compatibility",
+    "licenses"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "hardbuddy/harness@1"
+    },
+    "harness_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]*$",
+      "maxLength": 64,
+      "description": "Harness 标识（kebab-case），与目录名 dist/hardbuddy-harness/ 对应"
+    },
+    "harness_version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$",
+      "description": "Harness 协议版本（构建清单声明）。与工具包版本分开记录。"
+    },
+    "release_id": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+\\+[0-9a-f]{12}$",
+      "description": "<tool-version>+<content-hash 前 12 位>；由内容派生，不含构建时间"
+    },
+    "content_hash": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "release-lock.json 中全部条目按相对路径排序后的聚合哈希"
+    },
+    "manifest_digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "构建清单的语义摘要（规范化后 sha256）。参与 release-id：清单语义一变，release-id 必变；只改注释不变。"
+    },
+    "source": {
+      "type": "object",
+      "required": [
+        "commit",
+        "commit_source",
+        "dirty"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "commit": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 40
+        },
+        "commit_source": {
+          "enum": [
+            "git",
+            "unavailable"
+          ]
+        },
+        "dirty": {
+          "type": "boolean"
+        },
+        "dirty_files": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "构建时工作区相对仓库根有改动的路径（仅记录，不参与内容哈希）"
+        },
+        "untracked_ignored": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "被排除在 dirty 判定之外的本地噪声（备份归档/交付 ZIP/dist），它们被 forbidden 排除、不会进包"
+        }
+      }
+    },
+    "tool": {
+      "type": "object",
+      "required": [
+        "name",
+        "distribution",
+        "version",
+        "wheel",
+        "wheel_sha256",
+        "entrypoints"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "distribution": {
+          "type": "string",
+          "minLength": 1
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "wheel": {
+          "type": "string",
+          "minLength": 1,
+          "description": "wheels/ 下的相对路径"
+        },
+        "wheel_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "entrypoints": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "命令名 -> 模块入口，例如 netlist_parser -> netlist_parser.cli"
+        },
+        "schemas": {
+          "type": "object",
+          "required": [
+            "count",
+            "ids",
+            "sha256"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "count": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "ids": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "sha256": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              "description": "schema 文件名 -> sha256（包内副本，构建后由 verify 比对真源）"
+            }
+          }
+        }
+      }
+    },
+    "resources": {
+      "type": "object",
+      "description": "资源根与内容哈希。声明为 required 的资源缺失时构建必须失败，不得静默跳过。",
+      "required": [
+        "schemas",
+        "skills",
+        "knowledge",
+        "rules",
+        "templates",
+        "adapters",
+        "tool_source",
+        "release_scripts"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "tool_source": {
+          "type": "object",
+          "description": "工具 Python 源码树（自包含路径）。包内 <package_root>/ 下直接有 netlist_parser/ 包，可零安装 PYTHONPATH 运行；与 wheel 并存，两者都应可用。",
+          "required": [
+            "root",
+            "package_root",
+            "files",
+            "sha256"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "root": {
+              "type": "string",
+              "minLength": 1
+            },
+            "package_root": {
+              "type": "string",
+              "minLength": 1
+            },
+            "files": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "entry_module": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "usage": {
+              "type": "string"
+            }
+          }
+        },
+        "release_scripts": {
+          "type": "object",
+          "required": [
+            "root",
+            "package_root",
+            "files",
+            "sha256",
+            "names",
+            "usage"
+          ],
+          "additionalProperties": true,
+          "properties": {
+            "root": {
+              "type": "string",
+              "minLength": 1
+            },
+            "package_root": {
+              "type": "string",
+              "minLength": 1
+            },
+            "files": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "sha256": {
+              "type": "string"
+            },
+            "names": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "usage": {
+              "type": "string"
+            }
+          }
+        },
+        "schemas": {
+          "$ref": "#/$defs/resourceRoot"
+        },
+        "skills": {
+          "type": "object",
+          "required": [
+            "root",
+            "required",
+            "present",
+            "files",
+            "sha256",
+            "skills"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "root": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": {
+              "type": "boolean"
+            },
+            "present": {
+              "type": "boolean"
+            },
+            "files": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "sha256": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "missing": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "skills": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "id",
+                  "path",
+                  "sha256",
+                  "files"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9][a-z0-9-]*$"
+                  },
+                  "path": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "sha256": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  },
+                  "files": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                }
+              }
+            }
+          }
+        },
+        "knowledge": {
+          "$ref": "#/$defs/resourceRoot"
+        },
+        "rules": {
+          "$ref": "#/$defs/resourceRoot"
+        },
+        "templates": {
+          "$ref": "#/$defs/resourceRoot"
+        },
+        "adapters": {
+          "$ref": "#/$defs/resourceRoot"
+        },
+        "licenses": {
+          "$ref": "#/$defs/resourceRoot"
+        },
+        "bin": {
+          "$ref": "#/$defs/resourceRoot"
+        }
+      }
+    },
+    "capabilities": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "status",
+          "reason"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z]+(\\.[a-z0-9-]+)+$",
+            "description": "能力 ID，例如 assist.subcircuit、review.schematic、advise.pcb"
+          },
+          "status": {
+            "enum": [
+              "AVAILABLE",
+              "UNAVAILABLE",
+              "BLOCKED"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          },
+          "tool_entry": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "skill": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "required_inputs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "output_schema": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "host_requirements": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "missing_dependencies": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "compatibility": {
+      "type": "object",
+      "required": [
+        "python",
+        "os",
+        "hosts",
+        "pdf_backend"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "python": {
+          "type": "string",
+          "minLength": 1,
+          "description": "PEP 440 版本约束，例如 >=3.11"
+        },
+        "os": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          }
+        },
+        "hosts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "status"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "status": {
+                "enum": [
+                  "AVAILABLE",
+                  "UNAVAILABLE",
+                  "BLOCKED"
+                ]
+              },
+              "version": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "note": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "pdf_backend": {
+          "type": "object",
+          "required": [
+            "optional_extra",
+            "bundled",
+            "unavailable_reason"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "optional_extra": {
+              "type": "string",
+              "minLength": 1
+            },
+            "bundled": {
+              "type": "boolean",
+              "description": "本包是否自带平台 PDF wheel"
+            },
+            "unavailable_reason": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "未自带时必须说明：需要目标机联网安装或预先准备对应平台 wheel"
+            }
+          }
+        }
+      }
+    },
+    "install": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "online": {
+          "type": "string",
+          "minLength": 1
+        },
+        "offline": {
+          "type": "string",
+          "minLength": 1
+        },
+        "preinstalled_requirements": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "licenses": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "component",
+          "license",
+          "redistributable"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "component": {
+            "type": "string",
+            "minLength": 1
+          },
+          "license": {
+            "type": "string",
+            "minLength": 1
+          },
+          "redistributable": {
+            "type": "boolean"
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "wheels": {
+      "type": "object",
+      "description": "wheels/ 里每个 wheel 的平台适用性。安装器据此判断本包能否装到当前机器上，而不是让 pip 抛一堆找不到匹配发行版的错（quota #160）。",
+      "required": [
+        "count",
+        "pure",
+        "supported_platforms",
+        "entries"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "count": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "pure": {
+          "type": "boolean",
+          "description": "true 表示 wheels/ 里全是纯 Python wheel，任何平台都能装"
+        },
+        "supported_platforms": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "本包可离线安装的平台族（linux / windows / macos），或 ['any'] 表示平台无关"
+        },
+        "entries": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "file",
+              "sha256",
+              "pure",
+              "platforms"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "file": {
+                "type": "string",
+                "pattern": "^wheels/[^/]+\\.whl$"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              "pure": {
+                "type": "boolean"
+              },
+              "platforms": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "resourceRoot": {
+      "type": "object",
+      "required": [
+        "root",
+        "required",
+        "present",
+        "files",
+        "sha256"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "root": {
+          "type": "string",
+          "minLength": 1
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "present": {
+          "type": "boolean"
+        },
+        "files": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "sha256": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "目录内容聚合哈希；present=false 时为 null"
+        },
+        "missing": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "required=true 但缺失的清单条目（构建失败前记录）"
+        }
+      }
+    }
+  }
+}

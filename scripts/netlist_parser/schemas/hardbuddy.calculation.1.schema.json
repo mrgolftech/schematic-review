@@ -1,0 +1,92 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "hardbuddy/calculation@1",
+  "title": "确定性计算结果 hardbuddy/calculation@1",
+  "description": "design.md §7「calculation：小范围的单位/容差计算与输入出处」。一条记录 = 一次可复算的计算。计算本身**不授予** VERIFIED：verification 恒为 PROPOSED，除非有人工/复核记录另行引用（本契约不承载人工确认）。status=BLOCKED 表示缺参数，此时 result 必须为 null 且 missing 非空——禁止填默认值。",
+  "type": "object",
+  "required": ["schema_version", "calc_id", "status", "formula", "inputs", "conditions", "assumptions", "warnings", "verification"],
+  "properties": {
+    "schema_version": { "const": "hardbuddy/calculation@1" },
+    "calc_id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{1,47}$",
+      "description": "计算器 ID（如 buck-duty-cycle）。同一 ID + 同一输入必须得到同一结果。"
+    },
+    "status": { "enum": ["OK", "BLOCKED"] },
+    "formula": {
+      "type": "string",
+      "minLength": 1,
+      "description": "符号公式原文，用于人工复算；不含具体设计数值。"
+    },
+    "inputs": {
+      "type": "array",
+      "description": "参与计算的每个输入：数值 + 单位 + 来源引用。来源是设计值还是手册值必须写清。",
+      "items": {
+        "type": "object",
+        "required": ["name", "value", "unit", "source"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1 },
+          "value": { "type": "number" },
+          "unit": { "type": "string", "minLength": 1 },
+          "source": {
+            "type": "object",
+            "required": ["kind", "ref"],
+            "properties": {
+              "kind": {
+                "enum": ["requirement", "datasheet", "assumption", "rule", "user", "calculation"],
+                "description": "requirement=项目需求；datasheet=器件手册（应带页码）；assumption=Agent/用户假设（不得冒充事实）；rule=规则包；user=用户直接给定；calculation=来自另一条计算记录（链式计算）"
+              },
+              "ref": { "type": "string", "minLength": 1, "description": "需求 ID / 文档 ID+页码 / 规则 ID / 假设 ID" }
+            }
+          }
+        }
+      }
+    },
+    "result": {
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "required": ["value", "unit"],
+          "properties": {
+            "value": { "type": "number" },
+            "unit": { "type": "string", "minLength": 1 }
+          }
+        }
+      ]
+    },
+    "missing": {
+      "type": "array",
+      "description": "status=BLOCKED 时缺失的输入名。不得用默认值补齐。",
+      "items": { "type": "string" }
+    },
+    "conditions": {
+      "type": "array",
+      "description": "公式适用条件（如拓扑、CCM、理想元件假设）。超出条件的结果不得当作结论。",
+      "items": { "type": "string" }
+    },
+    "assumptions": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "warnings": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "verification": {
+      "const": "PROPOSED",
+      "description": "计算输出永远是 PROPOSED：数值可复算不等于工程结论已被核验。"
+    },
+    "diagnostics": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["code", "message"],
+        "properties": {
+          "code": { "type": "string", "minLength": 1 },
+          "message": { "type": "string", "minLength": 1 }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,178 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "hardbuddy/release-lock@1",
+  "title": "Harness 发布锁 release-lock.json",
+  "description": "design.md §3/§4。记录可分发包内每个交付文件的相对路径、大小、sha256 与唯一真源路径，以及工具包精确版本。构建哈希只由本文件的 entries 决定，不含构建时间等易变元数据（构建时间另存 build-meta.json）。",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "release_id",
+    "content_hash",
+    "hash_algorithm",
+    "source_commit",
+    "tool",
+    "entries",
+    "harness_json_sha256",
+    "totals"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "hardbuddy/release-lock@1"
+    },
+    "release_id": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+\\+[0-9a-f]{12}$"
+    },
+    "content_hash": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "对 entries 按 path 排序后的 (path, sha256) 序列做 sha256"
+    },
+    "hash_algorithm": {
+      "const": "sha256"
+    },
+    "source_commit": {
+      "type": "string",
+      "minLength": 7,
+      "maxLength": 40
+    },
+    "tool": {
+      "type": "object",
+      "required": [
+        "distribution",
+        "version"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "distribution": {
+          "type": "string",
+          "minLength": 1
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "entries": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "path",
+          "bytes",
+          "sha256",
+          "source",
+          "kind"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "description": "包内相对路径，POSIX 分隔符，不得以 / 开头或含 .."
+          },
+          "bytes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "source": {
+            "type": "string",
+            "minLength": 1,
+            "description": "唯一真源路径（仓库相对或生成来源标识），用于追溯"
+          },
+          "kind": {
+            "enum": [
+              "wheel",
+              "schema",
+              "skill",
+              "knowledge",
+              "rule",
+              "template",
+              "adapter",
+              "bin",
+              "license",
+              "doc",
+              "meta",
+              "tool-source",
+              "harness-script"
+            ]
+          }
+        }
+      }
+    },
+    "harness_json_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "harness.json 落盘版本的 sha256。该文件含回填的 release_id/content_hash（自指），不能进 entries，但必须可校验。"
+    },
+    "totals": {
+      "type": "object",
+      "required": [
+        "files",
+        "bytes",
+        "wheels"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "files": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "wheels": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "generated": {
+      "type": "array",
+      "description": "由构建器生成、内容内嵌 release-id 的文件（README/INSTALL/LICENSES）。它们不参与 content_hash（否则自指），但同样记录 sha256 供安装与验证核对。",
+      "items": {
+        "type": "object",
+        "required": [
+          "path",
+          "bytes",
+          "sha256",
+          "source",
+          "kind"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1
+          },
+          "bytes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "source": {
+            "type": "string",
+            "minLength": 1
+          },
+          "kind": {
+            "enum": [
+              "doc",
+              "license"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

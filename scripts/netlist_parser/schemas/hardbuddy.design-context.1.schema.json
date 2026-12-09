@@ -1,0 +1,258 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "hardbuddy/design-context@1",
+  "title": "辅助设计任务上下文摘要",
+  "description": "design.md §6 与 architecture.md §7.3：上下文包只含任务范围、有效需求/规则引用、实体摘要、缺口、冲突、已有发现和查询入口；不注入整份 PDF/网表。缺口只报告不补值；检索不到不等于要求不存在。",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "identity",
+    "snapshot",
+    "documents",
+    "requirements",
+    "gaps",
+    "conflicts",
+    "query_entrypoints",
+    "stale"
+  ],
+  "properties": {
+    "schema_version": { "const": "hardbuddy/design-context@1" },
+    "created_at": { "type": "string" },
+    "identity": {
+      "type": "object",
+      "required": ["project_id", "board_id", "revision", "variant", "snapshot_id"],
+      "properties": {
+        "project_id": { "type": "string", "minLength": 1 },
+        "board_id": { "type": "string", "minLength": 1 },
+        "revision": { "type": "string", "minLength": 1 },
+        "variant": { "type": ["string", "null"] },
+        "snapshot_id": { "type": ["string", "null"], "pattern": "^[0-9a-f]{64}$" },
+        "snapshot_short": { "type": ["string", "null"] },
+        "design_id": { "type": "string", "minLength": 1 }
+      }
+    },
+    "snapshot": {
+      "type": "object",
+      "required": ["requested", "resolved", "available"],
+      "properties": {
+        "requested": { "type": ["string", "null"], "description": "调用方显式指定的快照；null 表示取最新" },
+        "resolved": { "type": ["string", "null"] },
+        "available": { "type": "array", "items": { "type": "string" } },
+        "manifest_path": { "type": ["string", "null"] },
+        "status": {
+          "enum": ["FOUND", "NOT_CREATED", "NOT_FOUND"],
+          "description": "NOT_CREATED=项目尚无任何快照；NOT_FOUND=显式指定的快照不存在"
+        }
+      }
+    },
+    "documents": {
+      "type": "array",
+      "description": "每份登记附件一条；registration_status 与 extraction_status 分开表达。",
+      "items": {
+        "type": "object",
+        "required": ["stored_relative_path", "role", "sha256", "registration_status", "extraction_status"],
+        "properties": {
+          "stored_relative_path": { "type": "string", "minLength": 1 },
+          "original_name": { "type": "string", "minLength": 1 },
+          "document_id": { "type": "string", "minLength": 1 },
+          "revision": { "type": "string", "minLength": 1 },
+          "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "bytes": { "type": "integer", "minimum": 0 },
+          "role": {
+            "enum": [
+              "requirement",
+              "datasheet",
+              "reference-design",
+              "project-rule",
+              "netlist",
+              "bom",
+              "unknown"
+            ]
+          },
+          "license": { "type": "string", "minLength": 1 },
+          "visibility": { "enum": ["internal", "shared", "public", "UNKNOWN"] },
+          "registration_status": { "enum": ["REGISTERED", "UNREGISTERED"] },
+          "extraction_status": {
+            "enum": ["TEXT_LAYER_PRESENT", "NO_TEXT_LAYER", "NOT_PROBED", "NOT_APPLICABLE"],
+            "description": "pdf 有无文本层；未探测写 NOT_PROBED，不当作'没有该要求'"
+          },
+          "extraction_detail": { "type": ["string", "null"] },
+          "batch_id": { "type": "string", "minLength": 1 },
+          "received_at": { "type": "string", "minLength": 1 },
+          "candidate_type": { "type": ["object", "null"] }
+        }
+      }
+    },
+    "requirements": {
+      "type": "object",
+      "required": ["source", "reported", "counts", "formal", "reference", "assumption"],
+      "properties": {
+        "source": { "type": "string", "minLength": 1 },
+        "reported": {
+          "enum": ["LOADED", "MISSING", "INVALID"],
+          "description": "MISSING/INVALID 必须显式报出，不能当作'没有需求'的空成功"
+        },
+        "detail": { "type": ["string", "null"] },
+        "counts": {
+          "type": "object",
+          "required": ["total", "formal", "reference", "assumption", "accepted", "draft", "superseded"],
+          "properties": {
+            "total": { "type": "integer", "minimum": 0 },
+            "formal": { "type": "integer", "minimum": 0 },
+            "reference": { "type": "integer", "minimum": 0 },
+            "assumption": { "type": "integer", "minimum": 0 },
+            "accepted": { "type": "integer", "minimum": 0 },
+            "draft": { "type": "integer", "minimum": 0 },
+            "superseded": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "formal": { "type": "array", "items": { "$ref": "#/$defs/requirement" } },
+        "reference": { "type": "array", "items": { "$ref": "#/$defs/requirement" } },
+        "assumption": { "type": "array", "items": { "$ref": "#/$defs/requirement" } },
+        "accepted_baseline": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "status=accepted 的需求 ID；草稿不自动成为 accepted 基线（design.md §5 第 5 条）"
+        }
+      }
+    },
+    "gaps": {
+      "type": "array",
+      "description": "只报告缺口，不补值。status 只有 OPEN/UNKNOWN 两档，不出现'已假定'。",
+      "items": {
+        "type": "object",
+        "required": ["gap_id", "kind", "detail", "status"],
+        "properties": {
+          "gap_id": { "type": "string", "minLength": 1 },
+          "kind": {
+            "enum": [
+              "requirement_missing",
+              "requirement_draft_only",
+              "datasheet_missing",
+              "reference_design_missing",
+              "project_rule_missing",
+              "load_condition_missing",
+              "requirements_file_missing",
+              "requirements_file_invalid",
+              "document_metadata_unknown"
+            ]
+          },
+          "detail": { "type": "string", "minLength": 1 },
+          "status": { "enum": ["OPEN", "UNKNOWN"] },
+          "subject": { "type": ["string", "null"] },
+          "blocks": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    },
+    "conflicts": {
+      "type": "array",
+      "description": "资料级冲突（同名不同内容、同 document_id 不同 revision 未声明 supersedes）。需求与器件条件的冲突留给 H3 工具，本层不做。",
+      "items": {
+        "type": "object",
+        "required": ["conflict_id", "kind", "detail", "paths"],
+        "properties": {
+          "conflict_id": { "type": "string", "minLength": 1 },
+          "kind": {
+            "enum": ["SAME_NAME_DIFFERENT_CONTENT", "SAME_DOCUMENT_ID_DIFFERENT_REVISION"]
+          },
+          "detail": { "type": "string", "minLength": 1 },
+          "paths": { "type": "array", "items": { "type": "string" } },
+          "document_id": { "type": ["string", "null"] },
+          "revisions": { "type": "array", "items": { "type": "string" } },
+          "resolution": {
+            "type": ["string", "null"],
+            "description": "null 表示未解决：不得静默覆盖，必须由人声明 supersedes"
+          }
+        }
+      }
+    },
+    "query_entrypoints": {
+      "type": "array",
+      "description": "可直接执行的 CLI 命令；参数显式绑定项目与快照（architecture.md §7.3）。",
+      "items": {
+        "type": "object",
+        "required": ["id", "command", "purpose"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "command": { "type": "string", "minLength": 1 },
+          "purpose": { "type": "string", "minLength": 1 },
+          "available": { "type": "boolean" },
+          "note": { "type": ["string", "null"] }
+        }
+      }
+    },
+    "stale": {
+      "type": "object",
+      "required": ["baseline_snapshot_id", "current_snapshot_id", "changed", "affected_artifacts"],
+      "properties": {
+        "baseline_snapshot_id": { "type": ["string", "null"] },
+        "current_snapshot_id": { "type": ["string", "null"] },
+        "changed": {
+          "type": "object",
+          "required": ["added", "replaced", "removed", "unchanged"],
+          "properties": {
+            "added": { "type": "array", "items": { "$ref": "#/$defs/change" } },
+            "replaced": { "type": "array", "items": { "$ref": "#/$defs/change" } },
+            "removed": { "type": "array", "items": { "$ref": "#/$defs/change" } },
+            "unchanged": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "affected_artifacts": {
+          "type": "array",
+          "description": "受影响产物标 STALE；**不删除**旧结果（architecture.md §10）。",
+          "items": {
+            "type": "object",
+            "required": ["path", "status"],
+            "properties": {
+              "path": { "type": "string", "minLength": 1 },
+              "kind": { "type": "string" },
+              "status": { "enum": ["STALE", "CURRENT"] },
+              "reason": { "type": "string" },
+              "produced_under_snapshot_id": { "type": ["string", "null"] }
+            }
+          }
+        },
+        "note": { "type": ["string", "null"] }
+      }
+    },
+    "budget": {
+      "type": "object",
+      "properties": {
+        "max_documents": { "type": "integer", "minimum": 0 },
+        "included_documents": { "type": "integer", "minimum": 0 },
+        "truncated": { "type": "boolean" },
+        "deferred": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "diagnostics": { "type": "array", "items": { "type": "string" } }
+  },
+  "$defs": {
+    "requirement": {
+      "type": "object",
+      "required": ["id", "statement", "status", "kind", "source"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "statement": { "type": "string" },
+        "status": { "enum": ["draft", "accepted", "superseded"] },
+        "kind": { "enum": ["formal", "reference", "assumption"] },
+        "source": { "type": "string", "minLength": 1 },
+        "required": { "type": "boolean" },
+        "required_fields": { "type": "array", "items": { "type": "string" } },
+        "missing_fields": { "type": "array", "items": { "type": "string" } },
+        "supersedes": { "type": ["string", "null"] },
+        "note": { "type": ["string", "null"] }
+      }
+    },
+    "change": {
+      "type": "object",
+      "required": ["path"],
+      "properties": {
+        "path": { "type": "string", "minLength": 1 },
+        "sha256": { "type": ["string", "null"] },
+        "previous_sha256": { "type": ["string", "null"] },
+        "role": { "type": ["string", "null"] },
+        "document_id": { "type": ["string", "null"] }
+      }
+    }
+  }
+}

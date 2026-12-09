@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "hardbuddy/project@1",
+  "title": "项目入口清单 hardbuddy.yaml",
+  "description": "architecture.md §7.2。表达声明与选择；精确版本与哈希由 lock 保存，不在本文件重复维护。",
+  "type": "object",
+  "required": ["schema_version", "project_id", "board_id", "revision"],
+  "properties": {
+    "schema_version": { "const": "hardbuddy/project@1" },
+    "project_id": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$", "maxLength": 48 },
+    "board_id": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$", "maxLength": 48 },
+    "revision": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$", "maxLength": 48 },
+    "variant": { "oneOf": [{ "type": "null" }, { "type": "string", "maxLength": 48 }] },
+    "toolchain": {
+      "type": "object",
+      "properties": { "hardbuddy": { "type": "string" } },
+      "required": ["hardbuddy"]
+    },
+    "packages": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "version"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "version": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "requirements": { "type": "string" },
+    "rules": { "type": "string" },
+    "review_profile": { "type": "string" },
+    "inputs": {
+      "type": "object",
+      "description": "输入路径按 revision/variant 组织；不得跨 revision 共用同一路径。",
+      "properties": {
+        "schematic": { "type": "string" },
+        "bom": { "type": "string" },
+        "pcb": { "type": "string" }
+      },
+      "additionalProperties": { "type": "string" }
+    }
+  }
+}

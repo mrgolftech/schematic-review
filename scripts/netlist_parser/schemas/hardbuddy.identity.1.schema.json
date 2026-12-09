@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "hardbuddy/identity@1",
+  "title": "工程身份四元组",
+  "description": "architecture.md §5。design_id 由身份派生，用于 revision/variant 硬隔离（A8）。片段只允许字母数字与 . _ -。",
+  "type": "object",
+  "required": ["schema_version", "project_id", "board_id", "revision", "variant", "design_id"],
+  "properties": {
+    "schema_version": { "const": "hardbuddy/identity@1" },
+    "project_id": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$", "maxLength": 48 },
+    "board_id": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$", "maxLength": 48 },
+    "revision": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$", "maxLength": 48 },
+    "variant": {
+      "oneOf": [
+        { "type": "null" },
+        { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$", "maxLength": 48 }
+      ]
+    },
+    "design_id": { "type": "string", "minLength": 1, "maxLength": 160 }
+  }
+}

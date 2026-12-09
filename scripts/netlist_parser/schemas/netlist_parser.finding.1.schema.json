@@ -1,0 +1,229 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "netlist_parser/finding@1",
+  "title": "审查发现",
+  "description": "architecture.md §5。状态由事件日志折叠得出；Waiver 只改变处置状态，不得把原始失败改写成通过。",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "id",
+    "kind",
+    "subject",
+    "title",
+    "severity",
+    "status",
+    "evidence",
+    "created_at",
+    "updated_at"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "netlist_parser/finding@1"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^F-[0-9a-f]{12}$"
+    },
+    "kind": {
+      "type": "string",
+      "minLength": 1
+    },
+    "subject": {
+      "type": "string",
+      "minLength": 1
+    },
+    "discriminator": {
+      "type": "string"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "severity": {
+      "enum": [
+        "info",
+        "warning",
+        "error"
+      ]
+    },
+    "detail": {
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "OPEN",
+        "CONFIRMED",
+        "DISMISSED",
+        "WAIVED",
+        "UNRESOLVED"
+      ]
+    },
+    "evidence": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "kind",
+          "detail",
+          "strength"
+        ],
+        "properties": {
+          "kind": {
+            "enum": [
+              "pstxnet",
+              "pstxprt",
+              "pstchip",
+              "xml",
+              "bom",
+              "datasheet",
+              "name_convention",
+              "analysis"
+            ]
+          },
+          "strength": {
+            "enum": [
+              "structural",
+              "datasheet",
+              "name_hint",
+              "heuristic"
+            ]
+          },
+          "detail": {
+            "type": "string"
+          },
+          "refdes": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "net": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "pin": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "file": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "page": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "integer",
+                "minimum": 1
+              }
+            ]
+          }
+        }
+      }
+    },
+    "waiver": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "required": [
+            "reason",
+            "actor",
+            "at"
+          ],
+          "properties": {
+            "reason": {
+              "type": "string",
+              "minLength": 1
+            },
+            "actor": {
+              "type": "string",
+              "minLength": 1
+            },
+            "at": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      ]
+    },
+    "suggestions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "created_at": {
+      "type": "string",
+      "minLength": 1
+    },
+    "updated_at": {
+      "type": "string",
+      "minLength": 1
+    },
+    "history": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    }
+  },
+  "allOf": [
+    {
+      "oneOf": [
+        {
+          "properties": {
+            "status": {
+              "enum": [
+                "OPEN",
+                "CONFIRMED",
+                "DISMISSED",
+                "UNRESOLVED"
+              ]
+            }
+          }
+        },
+        {
+          "properties": {
+            "status": {
+              "const": "WAIVED"
+            },
+            "waiver": {
+              "type": "object"
+            }
+          },
+          "required": [
+            "waiver"
+          ]
+        }
+      ]
+    }
+  ]
+}

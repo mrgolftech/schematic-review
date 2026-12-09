@@ -1,0 +1,234 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "hardbuddy/design-proposal@1",
+  "title": "子模块设计方案提案 hardbuddy/design-proposal@1",
+  "description": "design.md §7：需求引用、方案、候选比较、器件/连接建议、计算记录、约束、假设、unresolved、证据和校验范围。这是**提案**，不是已验证设计：结构合法、引用可解析都不等于电气结论正确。status 只允许 PROPOSED/VERIFIED/REJECTED，且 VERIFIED 由 proposal.py 校验（手册页码证据 + 计算记录同时具备）后才可能成立；Agent 自评不授予 VERIFIED。",
+  "type": "object",
+  "required": [
+    "schema_version", "proposal_id", "context", "requirements", "module",
+    "options", "recommendation", "claims", "calculations", "assumptions",
+    "unresolved", "readiness", "verification"
+  ],
+  "properties": {
+    "schema_version": { "const": "hardbuddy/design-proposal@1" },
+    "proposal_id": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$" },
+    "title": { "type": "string", "maxLength": 200 },
+    "context": {
+      "type": "object",
+      "description": "architecture.md §5：工程上下文必须可追溯；未知字段写 null 或 UNKNOWN，不猜。",
+      "required": ["project_id", "board_id", "revision", "snapshot_id"],
+      "properties": {
+        "project_id": { "type": "string", "minLength": 1 },
+        "board_id": { "type": "string", "minLength": 1 },
+        "revision": { "type": "string", "minLength": 1 },
+        "variant": { "oneOf": [{ "type": "null" }, { "type": "string" }] },
+        "snapshot_id": { "type": "string", "minLength": 1 },
+        "module_id": { "type": "string", "minLength": 1 },
+        "run_id": { "oneOf": [{ "type": "null" }, { "type": "string" }] }
+      }
+    },
+    "requirements": {
+      "type": "array",
+      "description": "本方案直接引用的需求。status=accepted 的需求才算正式目标；draft 需求不得当作已接受条件。",
+      "items": {
+        "type": "object",
+        "required": ["id", "statement", "status", "source"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "statement": { "type": "string", "minLength": 1 },
+          "status": { "enum": ["accepted", "draft", "superseded", "unknown"] },
+          "source": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "module": {
+      "type": "object",
+      "description": "模块边界与接口契约（设计意图，不是实际连接）。",
+      "required": ["module_id", "kind", "inputs", "outputs"],
+      "properties": {
+        "module_id": { "type": "string", "minLength": 1 },
+        "kind": { "type": "string", "minLength": 1 },
+        "inputs": { "type": "array", "items": { "$ref": "#/$defs/port" } },
+        "outputs": { "type": "array", "items": { "$ref": "#/$defs/port" } },
+        "boundary": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "options": {
+      "type": "array",
+      "description": "候选方案比较。至少一项，且被选方案必须在其中。",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["option_id", "summary", "selected"],
+        "properties": {
+          "option_id": { "type": "string", "minLength": 1 },
+          "summary": { "type": "string", "minLength": 1 },
+          "selected": { "type": "boolean" },
+          "pros": { "type": "array", "items": { "type": "string" } },
+          "cons": { "type": "array", "items": { "type": "string" } },
+          "rejected_reason": { "oneOf": [{ "type": "null" }, { "type": "string" }] }
+        }
+      }
+    },
+    "recommendation": {
+      "type": "object",
+      "description": "建议（recommendation）不是事实：它必须写清依据与未覆盖部分。",
+      "required": ["option_id", "summary", "basis"],
+      "properties": {
+        "option_id": { "type": "string", "minLength": 1 },
+        "summary": { "type": "string", "minLength": 1 },
+        "basis": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "component_suggestions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["refdes", "role", "status"],
+        "properties": {
+          "refdes": { "type": "string", "minLength": 1 },
+          "role": { "type": "string", "minLength": 1 },
+          "mpn": { "oneOf": [{ "type": "null" }, { "type": "string" }] },
+          "parameters": { "type": "array", "items": { "type": "string" } },
+          "status": { "enum": ["PROPOSED", "VERIFIED", "REJECTED"] },
+          "evidence_refs": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    },
+    "connection_suggestions": {
+      "type": "array",
+      "description": "连接建议是设计意图，不是已存在的网表连接（原理图尚未存在时不得伪造实际连接）。",
+      "items": {
+        "type": "object",
+        "required": ["from", "to", "intent"],
+        "properties": {
+          "from": { "type": "string", "minLength": 1 },
+          "to": { "type": "string", "minLength": 1 },
+          "intent": { "type": "string", "minLength": 1 },
+          "status": { "enum": ["PROPOSED", "VERIFIED", "REJECTED"] },
+          "evidence_refs": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    },
+    "claims": {
+      "type": "array",
+      "description": "可核验声明。status=VERIFIED 需要手册页码证据 + 计算记录（两者缺一即降级），且证据强度不能是 keyword_hit。",
+      "items": {
+        "type": "object",
+        "required": ["claim_id", "text", "status", "evidence_refs"],
+        "properties": {
+          "claim_id": { "type": "string", "minLength": 1 },
+          "text": { "type": "string", "minLength": 1 },
+          "status": { "enum": ["PROPOSED", "VERIFIED", "REJECTED"] },
+          "evidence_refs": { "type": "array", "items": { "type": "string" } },
+          "calc_refs": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    },
+    "calculations": {
+      "type": "array",
+      "description": "计算记录：引用 hardbuddy/calculation@1 的 calc_id 与结果，或直接内联同一结构的记录。",
+      "items": {
+        "type": "object",
+        "required": ["calc_id"],
+        "properties": {
+          "calc_id": { "type": "string", "minLength": 1 },
+          "status": { "enum": ["OK", "BLOCKED"] },
+          "result": {
+            "oneOf": [
+              { "type": "null" },
+              {
+                "type": "object",
+                "required": ["value", "unit"],
+                "properties": {
+                  "value": { "type": "number" },
+                  "unit": { "type": "string", "minLength": 1 }
+                }
+              }
+            ]
+          },
+          "record": { "type": "string", "description": "calculation@1 记录文件路径（相对项目根）" }
+        }
+      }
+    },
+    "assumptions": {
+      "type": "array",
+      "description": "未经确认的假设。非空时不得宣称可直接投产。",
+      "items": {
+        "type": "object",
+        "required": ["id", "statement"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "statement": { "type": "string", "minLength": 1 },
+          "impact": { "type": "string" }
+        }
+      }
+    },
+    "unresolved": {
+      "type": "array",
+      "description": "无法确认的问题。非空时不得宣称可直接投产。",
+      "items": {
+        "type": "object",
+        "required": ["id", "question"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "question": { "type": "string", "minLength": 1 },
+          "blocking_evidence": { "type": "string" },
+          "affects": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    },
+    "readiness": {
+      "type": "object",
+      "description": "投产就绪声明。ready_for_production=true 需要 unresolved 与 assumptions 同时为空，且不存在 BLOCKED 计算。",
+      "required": ["ready_for_production"],
+      "properties": {
+        "ready_for_production": { "type": "boolean" },
+        "statement": { "type": "string" },
+        "review_required": { "type": "boolean" }
+      }
+    },
+    "verification": {
+      "type": "object",
+      "description": "校验范围与工具判定。tool_verdict 由 proposal.py 写入，Agent 自填无效。",
+      "required": ["scope"],
+      "properties": {
+        "scope": { "type": "array", "items": { "type": "string" } },
+        "tool_verdict": { "enum": ["PASS", "ADJUSTED", "FAIL", "NOT_RUN"] },
+        "not_covered": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "evidence": {
+      "type": "array",
+      "description": "证据登记：文件 + 页码 + 强度 + 关键词。strength=keyword_hit 只证明定位，不证明语义支持。",
+      "items": {
+        "type": "object",
+        "required": ["id", "kind", "file", "strength"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "kind": { "enum": ["datasheet", "requirement", "knowledge", "rule", "calculation", "analysis", "schematic"] },
+          "file": { "type": "string", "minLength": 1 },
+          "page": { "oneOf": [{ "type": "null" }, { "type": "integer", "minimum": 1 }] },
+          "page_count": { "oneOf": [{ "type": "null" }, { "type": "integer", "minimum": 1 }] },
+          "strength": { "enum": ["datasheet", "structural", "keyword_hit", "heuristic"] },
+          "keywords": { "type": "array", "items": { "type": "string" } },
+          "detail": { "type": "string" }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "port": {
+      "type": "object",
+      "required": ["name"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "min": { "oneOf": [{ "type": "null" }, { "type": "number" }] },
+        "typ": { "oneOf": [{ "type": "null" }, { "type": "number" }] },
+        "max": { "oneOf": [{ "type": "null" }, { "type": "number" }] },
+        "unit": { "oneOf": [{ "type": "null" }, { "type": "string" }] },
+        "source": { "type": "string" }
+      }
+    }
+  }
+}
